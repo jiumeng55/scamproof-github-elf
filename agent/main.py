@@ -65,6 +65,11 @@ def handle_issue(client: GitHubClient, llm: ChatClient, repo: str, base: str, is
     if SKIP_LABEL in labels or DONE_LABEL in labels:
         return f"#{number} already handled"
 
+    owner = repo.split("/")[0]
+    existing = client._request("GET", f"repos/{repo}/pulls?state=open&head={owner}:elf/issue-{number}")
+    if existing:
+        return f"#{number} already has a PR: {existing[0]['html_url']}"
+
     files = pick_files(client, repo, base, issue)
     raw = llm.complete(SYSTEM, triage_prompt(repo, issue, files))
     plan = parse_plan(raw)
