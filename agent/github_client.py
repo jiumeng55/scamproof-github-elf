@@ -36,7 +36,7 @@ class GitHubClient:
     def _request(self, method: str, path: str, payload: dict | None = None) -> Any:
         if self.gateway:
             url = f"{self.gateway}/{path.lstrip('/')}"
-            headers = {"Accept": "application/vnd.github+json"}
+            headers = {"Accept": "application/vnd.github+json", "User-Agent": "scamproof-github-elf/0.1"}
         else:
             url = f"https://api.github.com/{path.lstrip('/')}"
             headers = {
@@ -99,6 +99,9 @@ class GitHubClient:
             f"repos/{repo}/pulls",
             {"title": title, "head": head, "base": base, "body": body, "draft": True},
         )
+
+    def add_label(self, repo: str, number: int, label: str) -> None:
+        self._request("POST", f"/repos/{repo}/issues/{number}/labels", {"labels": [label]})
 
     def comment(self, repo: str, number: int, body: str) -> None:
         self._request("POST", f"repos/{repo}/issues/{number}/comments", {"body": body})
