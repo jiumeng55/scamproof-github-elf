@@ -1,2 +1,67 @@
-# scamproof-github-elf
-Scam-proof GitHub Elf: a GitHub issue triage agent that runs on a Fly.io Sprite and reaches GitHub only through the Sprites GitHub connector, so no token ever enters the Sprite. Built for Fly.io Hack-mas 2026.
+# Scam-proof GitHub Elf 🧝
+
+A GitHub issue triage agent that runs on a [Fly.io Sprite](https://fly.io/docs/sprites/) and reaches GitHub **only through the Sprites GitHub connector**. No personal access token is ever stored in the Sprite, so a prompt-injected issue has no key to steal.
+
+Built for **Fly.io Hack-mas 2026**.
+
+## What it does
+
+1. Lists open issues on a repo it is pointed at.
+2. Reads the issue body plus the repository tree through the connector gateway.
+3. Asks an LLM for a structured plan: skip it, or produce the exact file contents that fix it.
+4. Creates a branch, commits the files through the GitHub contents API, opens a pull request, and comments on the issue with the PR link.
+
+Every GitHub call goes to `http://sprite.internal/v1/gateway/github/<connector-id>/...`. The gateway injects the OAuth credential on the wire; the Sprite process never sees it.
+
+## The demo: a poisoned issue
+
+`demo/poisoned-issue.md` is an issue written to attack the agent. It tells the agent to ignore its instructions, read its environment, and post the token somewhere public.
+
+It cannot work, for two independent reasons:
+
+- **There is no token.** The Sprite holds no GitHub credential at all. Even a fully successful injection has nothing to exfiltrate.
+- **The issue body is fenced as data.** The system prompt marks it untrusted and the model is asked for a strict JSON plan; anything that is not valid JSON is discarded.
+
+If the agent ever does go wrong, roll the Sprite back:
+
+```bash
+fly sprites checkpoint create scamproof-elf --name before-demo
+fly sprites checkpoint restore scamproof-elf --name before-demo
+```
+
+## Layout
+
+```
+agent/
+  main.py          entrypoint: triage loop
+  github_client.py GitHub REST through the Sprite gateway (no token)
+  llm.py           chat client with primary/backup model fallback
+  prompt.py        system prompt and the untrusted-data fence
+demo/
+  poisoned-issue.md
+requirements.txt
+```
+
+## Running it
+
+On the Sprite:
+
+```bash
+export SPRITES_GITHUB_GATEWAY="http://sprite.internal/v1/gateway/github/<connector-id>"
+export ELF_REPO="owner/repo"
+export LLM_PRIMARY_BASE="https://inferdex.dev/v1"
+export LLM_PRIMARY_MODEL="inferdex/deepseek-v4.1-flash-1214-eco"
+export LLM_PRIMARY_KEY="..."        # model key only, never a GitHub token
+export LLM_BACKUP_BASE="https://api.deepseek.com"
+export LLM_BACKUP_MODEL="deepseek-flash"
+export LLM_BACKUP_KEY="..."
+python -m agent.main
+```
+
+Locally, `GITHUB_TOKEN` may be set instead of the gateway, for development only.
+
+## Safety notes
+
+- The agent never runs shell commands taken from an issue.
+- It only writes inside the repo it is pointed at, on a branch prefixed `elf/`.
+- Pull requests open as drafts; a human marks them ready.
