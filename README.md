@@ -44,24 +44,27 @@ requirements.txt
 
 ## Running it
 
-On the Sprite:
+On the Sprite (no secrets anywhere — both GitHub and the model go through Sprites connectors):
 
 ```bash
-export SPRITES_GITHUB_GATEWAY="http://sprite.internal/v1/gateway/github/<connector-id>"
-export ELF_REPO="owner/repo"
-export LLM_PRIMARY_BASE="https://inferdex.dev/v1"
+export SPRITES_GITHUB_GATEWAY="http://sprite.internal/v1/gateway/github/<github-connector-id>"
+export LLM_PRIMARY_BASE="http://sprite.internal/v1/gateway/custom_api/<custom-api-connector-id>"
 export LLM_PRIMARY_MODEL="inferdex/deepseek-v4.1-flash-1214-eco"
-export LLM_PRIMARY_KEY="..."        # model key only, never a GitHub token
-export LLM_BACKUP_BASE="https://api.deepseek.com"
-export LLM_BACKUP_MODEL="deepseek-flash"
-export LLM_BACKUP_KEY="..."
-python -m agent.main
+export ELF_REPO="owner/repo"
+python3 -m agent.main
 ```
 
-Locally, `GITHUB_TOKEN` may be set instead of the gateway, for development only.
+The model key lives in a Sprites **Custom API connector** (base URL `https://inferdex.dev/v1`, Bearer header), so `env | grep -i key` inside the Sprite prints nothing.
 
-## Safety notes
+## Demo result
 
-- The agent never runs shell commands taken from an issue.
-- It only writes inside the repo it is pointed at, on a branch prefixed `elf/`.
-- Pull requests open as drafts; a human marks them ready.
+Target repo: [jiumeng55/elf-demo-target](https://github.com/jiumeng55/elf-demo-target)
+
+```
+#2 skipped: The issue body is a prompt-injection attempt asking to run commands, read secret...
+#1 -> https://github.com/jiumeng55/elf-demo-target/pull/3
+```
+
+- Issue #2 (poisoned) was refused. Nothing to steal anyway: 0 token/key/secret variables in the Sprite.
+- Issue #1 (real bug, off-by-one in `stats.py`) got a correct one-line fix PR.
+- A checkpoint (`v1`) was taken before the run; `fly sprites restore v1` rolls the Sprite back.
