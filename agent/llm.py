@@ -18,8 +18,9 @@ class ChatClient:
         for name in ("PRIMARY", "BACKUP"):
             base = os.environ.get(f"LLM_{name}_BASE")
             model = os.environ.get(f"LLM_{name}_MODEL")
-            key = os.environ.get(f"LLM_{name}_KEY")
-            if base and model and key:
+            # Key is optional: through a Sprites custom_api connector the gateway adds it.
+            key = os.environ.get(f"LLM_{name}_KEY", "")
+            if base and model:
                 self.routes.append({"name": name.lower(), "base": base.rstrip("/"), "model": model, "key": key})
         if not self.routes:
             raise RuntimeError("No LLM route configured (LLM_PRIMARY_* / LLM_BACKUP_*).")
@@ -46,10 +47,7 @@ class ChatClient:
         req = urllib.request.Request(
             f"{route['base']}/chat/completions",
             data=json.dumps(payload).encode(),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {route['key']}",
-            },
+            headers={"Content-Type": "application/json", "User-Agent": "scamproof-github-elf/0.1", **({"Authorization": f"Bearer {route['key']}"} if route["key"] else {})},
             method="POST",
         )
         try:
