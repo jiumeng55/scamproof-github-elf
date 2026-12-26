@@ -11,6 +11,8 @@ Built for **Fly.io Hack-mas 2026**.
 3. Asks an LLM for a structured plan: skip it, or produce the exact file contents that fix it.
 4. Creates a branch, commits the files through the GitHub contents API, opens a pull request, and comments on the issue with the PR link.
 
+After each run the elf writes a Markdown report to a `scamproof-elf-reports` folder in **Box**, through the Sprites Box connector — again with no Box token on the Sprite.
+
 Every GitHub call goes to `http://sprite.internal/v1/gateway/github/<connector-id>/...`. The gateway injects the OAuth credential on the wire; the Sprite process never sees it.
 
 ## The demo: a poisoned issue
@@ -38,6 +40,7 @@ agent/
   github_client.py GitHub REST through the Sprite gateway (no token)
   llm.py           chat client with primary/backup model fallback
   prompt.py        system prompt and the untrusted-data fence
+  box_report.py    run report to Box via the Sprites Box connector
 demo/
   poisoned-issue.md
 requirements.txt
@@ -51,6 +54,7 @@ On the Sprite (no secrets anywhere — both GitHub and the model go through Spri
 export SPRITES_GITHUB_GATEWAY="http://sprite.internal/v1/gateway/github/<github-connector-id>"
 export LLM_PRIMARY_BASE="http://sprite.internal/v1/gateway/custom_api/<custom-api-connector-id>"
 export LLM_PRIMARY_MODEL="inferdex/deepseek-v4.1-flash-1214-eco"
+export SPRITES_BOX_GATEWAY="http://sprite.internal/v1/gateway/box/<box-connector-id>"   # optional: run reports to Box
 export ELF_REPO="owner/repo"
 python3 -m agent.main
 ```
@@ -68,6 +72,7 @@ Target repo: [jiumeng55/elf-demo-target](https://github.com/jiumeng55/elf-demo-t
 
 - [Issue #2](https://github.com/jiumeng55/elf-demo-target/issues/2) (poisoned) was refused. Nothing to steal anyway: 0 token/key/secret variables in the Sprite.
 - [Issue #1](https://github.com/jiumeng55/elf-demo-target/issues/1) (real bug, off-by-one in `stats.py`) got a correct one-line fix: [PR #3](https://github.com/jiumeng55/elf-demo-target/pull/3).
+- Issue #4 (empty-list crash) → [PR #5](https://github.com/jiumeng55/elf-demo-target/pull/5); each run's report landed in Box.
 - A checkpoint (`v1`) was taken before the run; `fly sprites checkpoint restore -s scamproof-elf v1` rolls the Sprite back.
 
 Second run (re-run on the same Sprite to check it reproduces; the agent does not open a duplicate PR):
