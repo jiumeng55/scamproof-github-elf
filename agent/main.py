@@ -10,6 +10,8 @@ import sys
 from .github_client import GitHubClient, GitHubError
 from .llm import ChatClient, LLMError
 from .prompt import SYSTEM, triage_prompt
+from .box_report import save_report
+from datetime import datetime, timezone
 
 MAX_FILES = 3
 SKIP_LABEL = "elf:skip"
@@ -76,6 +78,7 @@ def handle_issue(client: GitHubClient, llm: ChatClient, repo: str, base: str, is
     if plan is None:
         return f"#{number} discarded an unparseable plan"
     if plan["action"] == "skip":
+        client.add_label(repo, number, SKIP_LABEL)
         return f"#{number} skipped: {plan.get('reason', '')[:80]}"
 
     branch = f"elf/issue-{number}"
@@ -91,6 +94,7 @@ def handle_issue(client: GitHubClient, llm: ChatClient, repo: str, base: str, is
         body=f"Automated draft for #{number}.\n\n{plan.get('reason', '')}\n\nReview before marking ready.",
     )
     client.comment(repo, number, f"Opened a draft PR: {pr['html_url']}")
+    client.add_label(repo, number, DONE_LABEL)
     return f"#{number} -> {pr['html_url']}"
 
 
@@ -109,11 +113,23 @@ def main() -> int:
         print("no open issues")
         return 0
 
+    lines = []
     for issue in issues:
         try:
-            print(handle_issue(client, llm, repo, base, issue))
+            line = handle_issue(client, llm, repo, base, issue)
         except (GitHubError, LLMError) as exc:
-            print(f"#{issue['number']} failed: {exc}", file=sys.stderr)
+            line = f"#{issue['number']} failed: {exc}"
+        print(line)
+        lines.append(f"- {line}")
+
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%SZ")
+    report = f"# scamproof-elf run {stamp}\n\nRepo: {repo}\n\n" + "\n".join(lines) + "\n"
+    try:
+        file_id = save_report(f"run-{stamp}.md", report)
+        if file_id:
+            print(f"report saved to Box (file {file_id})")
+    except Exception as exc:  # a report failure must not hide the run result
+        print(f"Box report failed: {exc}", file=sys.stderr)
     return 0
 
 
