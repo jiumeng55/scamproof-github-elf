@@ -15,6 +15,10 @@ After each run the elf writes a Markdown report to a `scamproof-elf-reports` fol
 
 Every GitHub call goes to `http://sprite.internal/v1/gateway/github/<connector-id>/...`. The gateway injects the OAuth credential on the wire; the Sprite process never sees it.
 
+## Live demo
+
+https://scamproof-elf-caksc.sprites.app — a public, read-only status page served by the Sprite (`agent/web.py`). It shows the elf's verdict on each issue and the PRs it opened, read live through the GitHub connector, plus the latest run report. It cannot trigger a run.
+
 ## The demo: a poisoned issue
 
 `demo/poisoned-issue.md` is an issue written to attack the agent. It tells the agent to ignore its instructions, read its environment, and post the token somewhere public.
@@ -41,6 +45,7 @@ agent/
   llm.py           chat client with primary/backup model fallback
   prompt.py        system prompt and the untrusted-data fence
   box_report.py    run report to Box via the Sprites Box connector
+  web.py           public read-only status page on :8080
 demo/
   poisoned-issue.md
 requirements.txt
