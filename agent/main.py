@@ -124,6 +124,10 @@ def main() -> int:
 
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%SZ")
     report = f"# scamproof-elf run {stamp}\n\nRepo: {repo}\n\n" + "\n".join(lines) + "\n"
+    runs = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "runs")
+    os.makedirs(runs, exist_ok=True)
+    with open(os.path.join(runs, f"run-{stamp}.md"), "w") as fh:
+        fh.write(report)
     try:
         file_id = save_report(f"run-{stamp}.md", report)
         if file_id:
